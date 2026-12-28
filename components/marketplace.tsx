@@ -123,11 +123,19 @@ export function SupplierGrid({ compact = false }: { compact?: boolean }) {
           className="ms-supplier-card"
         >
           <div className="ms-avatar">
-            {s.company
-              .split(" ")
-              .map((s) => s[0])
-              .slice(0, 2)
-              .join("")}
+            {s.profileImage ? (
+              <img
+                className="rx-profile-photo"
+                src={s.profileImage}
+                alt={s.company}
+              />
+            ) : (
+              s.company
+                .split(" ")
+                .map((s) => s[0])
+                .slice(0, 2)
+                .join("")
+            )}
           </div>
           <div>
             <h3>{s.company}</h3>

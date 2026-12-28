@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError, setSession } from "@/lib/api";
 import {
   emailSchema,
@@ -40,6 +40,7 @@ export function AuthForm({
   role?: "buyer" | "seller" | "admin";
   register?: boolean;
 }) {
+  const pathname = usePathname();
   const router = useRouter(),
     params = useSearchParams();
   const [mode, setMode] = useState<Mode>(
@@ -269,7 +270,11 @@ export function AuthForm({
           );
         setSession(result);
         setValues({ ...emptyFields });
-        const next = params.get("next");
+        const next =
+          params.get("next") ||
+          (pathname.startsWith("/" + role + "/")
+            ? pathname + (params.toString() ? "?" + params.toString() : "")
+            : null);
         router.push(
           next &&
             (next.startsWith("/" + role + "/") ||

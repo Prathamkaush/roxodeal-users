@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { ProductGrid } from "./marketplace";
 import { LoadingImage } from "./loading-image";
 import { RoxodealLoader } from "./roxodeal-loader";
 import { PlatformReviewHighlights } from "./platform-review-highlights";
 import { useRouter } from "next/navigation";
 import {
-  ArrowDown,
   ArrowRight,
   BadgeCheck,
   Boxes,
@@ -20,10 +21,8 @@ import {
   MessageSquareText,
   PackageCheck,
   PackageOpen,
-  Search,
   ShieldCheck,
   Shirt,
-  Star,
   Truck,
   Wrench,
 } from "lucide-react";
@@ -31,7 +30,7 @@ import { MarketplaceHeader, MarketplaceFooter } from "./roxodeal-shell";
 import { appHref } from "@/lib/app-links";
 import { useMarketplace } from "@/lib/store";
 import { categories, type Seller } from "@/lib/data";
-import { money, businessExperience } from "@/lib/utils";
+import { businessExperience } from "@/lib/utils";
 
 const industries = [
   {
@@ -80,17 +79,27 @@ function SupplierCard({ seller }: { seller: Seller }) {
   return (
     <Link className="rx-supplier-card" href={"/suppliers/" + seller.id}>
       <div className="rx-supplier-logo">
-        {seller.company
-          .split(" ")
-          .map((word) => word[0])
-          .slice(0, 2)
-          .join("")}
-        <BadgeCheck size={15} />
+        {seller.profileImage ? (
+          <img
+            className="rx-profile-photo"
+            src={seller.profileImage}
+            alt={seller.company}
+          />
+        ) : (
+          seller.company
+            .split(" ")
+            .map((word) => word[0])
+            .slice(0, 2)
+            .join("")
+        )}
+        {seller.kyc === "Approved" && <BadgeCheck size={15} />}
       </div>
       <h3>{seller.company}</h3>
-      <span className="rx-verified">
-        <ShieldCheck size={12} /> Verified supplier
-      </span>
+      {seller.kyc === "Approved" && (
+        <span className="rx-verified">
+          <ShieldCheck size={12} /> Verified supplier
+        </span>
+      )}
       <p>
         <MapPin size={11} /> {seller.city}, India
       </p>
@@ -189,65 +198,154 @@ function QuickRfq() {
   );
 }
 
+function SupplierSlider({ suppliers }: { suppliers: Seller[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (
+      paused ||
+      hovered ||
+      focused ||
+      suppliers.length < 2 ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const timer = window.setInterval(() => {
+      const element = track.current;
+      if (!element) return;
+      const step =
+        (element.firstElementChild?.getBoundingClientRect().width || 240) + 16;
+      const end = element.scrollWidth - element.clientWidth;
+      element.scrollTo({
+        left:
+          element.scrollLeft >= end - 4
+            ? 0
+            : Math.min(element.scrollLeft + step, end),
+        behavior: "smooth",
+      });
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [paused, hovered, focused, suppliers.length]);
+  return (
+    <section className="rx-featured-slider" aria-label="Featured suppliers">
+      <div className="rx-section-heading">
+        <div>
+          <span className="rx-eyebrow">MEET YOUR NEXT BUSINESS PARTNER</span>
+          <h1>Source directly from suppliers</h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPaused(!paused)}
+          aria-pressed={paused}
+        >
+          {paused ? "Play slider" : "Pause slider"}
+        </button>
+      </div>
+      <div
+        className="rx-supplier-slider"
+        ref={track}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocusCapture={() => setFocused(true)}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node))
+            setFocused(false);
+        }}
+        tabIndex={0}
+        aria-label="Supplier cards. Scroll to explore."
+      >
+        {suppliers.map((seller) => (
+          <SupplierCard key={seller.id} seller={seller} />
+        ))}
+        {!suppliers.length && (
+          <p>
+            Supplier profiles will appear here as they join the marketplace.
+          </p>
+        )}
+      </div>
+      <div className="rx-slider-actions">
+        <button
+          type="button"
+          onClick={() =>
+            track.current?.scrollBy({ left: -280, behavior: "smooth" })
+          }
+          aria-label="Previous suppliers"
+        >
+          Previous
+        </button>
+        <Link href="/suppliers">
+          View all suppliers <ArrowRight size={14} />
+        </Link>
+        <button
+          type="button"
+          onClick={() =>
+            track.current?.scrollBy({ left: 280, behavior: "smooth" })
+          }
+          aria-label="Next suppliers"
+        >
+          Next
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function Home() {
   const { state, ready } = useMarketplace();
   const suppliers = state.sellers
-    .filter((seller) => seller.kyc === "Approved")
-    .slice(0, 3);
+    .filter((seller) => seller.active !== false)
+    .sort(
+      (a, b) => Number(b.kyc === "Approved") - Number(a.kyc === "Approved"),
+    );
   const products = state.products.filter(
     (product) => product.status === "Active",
   );
   if (!ready)
-    return <RoxodealLoader label="Finding your next business connection..." />;
+    return <RoxodealLoader label="Finding products and suppliers..." />;
   return (
     <div className="rx-site">
       <MarketplaceHeader />
-      <main className="rx-home">
+      <main className="rx-home rx-product-first-home">
         <div className="rx-primary-column">
-          <section className="rx-hero">
-            <img
-              className="rx-hero-photo"
-              src="/images/factory-hall.png"
-              alt="Modern CNC factory hall with manufacturing machines and a central aisle"
-              fetchPriority="high"
-            />
-            <div className="rx-hero-content">
-              <span className="rx-eyebrow">
-                <span /> DIRECT FROM THE SOURCE
-              </span>
-              <h1>
-                ROXODEAL: YOUR DIRECT
-                <br />
-                <em>FACTORY-TO-BUYER</em>
-                <br />
-                B2B MARKETPLACE
-              </h1>
-              <p>
-                Discover manufacturers. Source wholesale products.
-                <br className="rx-desktop-break" /> Build your next business
-                connection.
-              </p>
-              <div className="rx-hero-actions">
-                <Link className="rx-button rx-navy" href="/products">
-                  Explore wholesale deals <ArrowRight size={15} />
-                </Link>
-                <Link
-                  className="rx-button rx-gold"
-                  href={appHref("seller", "/seller/dashboard")}
-                >
-                  Join as a supplier
-                </Link>
+          <SupplierSlider suppliers={suppliers} />
+          <section
+            className="rx-home-products"
+            aria-labelledby="home-products-heading"
+          >
+            <div className="rx-section-heading">
+              <div>
+                <span className="rx-eyebrow">STRAIGHT FROM MANUFACTURERS</span>
+                <h2 id="home-products-heading">Discover wholesale products</h2>
               </div>
-              <a className="rx-hero-discover" href="#industries">
-                Discover your industry <ArrowDown size={13} />
-              </a>
+              <Link href="/products">
+                View all <ArrowRight size={14} />
+              </Link>
             </div>
+            <ProductGrid products={products.slice(0, 16)} />
+          </section>
+          <section className="rx-buyer-banner">
+            <PackageCheck size={36} />
+            <div>
+              <h2>One requirement. The right connections.</h2>
+              <p>
+                Connect with relevant suppliers and discuss your buying needs
+                directly.
+              </p>
+            </div>
+            <Link
+              href="/buyer/requirements/create"
+              className="rx-button rx-gold"
+            >
+              Post a requirement <ArrowRight size={16} />
+            </Link>
           </section>
           <div className="rx-trust-strip">
             {[
               { Icon: ShieldCheck, label: "Supplier KYC checks" },
               { Icon: MessageSquareText, label: "Direct connections" },
-              { Icon: Boxes, label: "12 industry categories" },
+              { Icon: Boxes, label: "Industry categories" },
               { Icon: Headphones, label: "Business support" },
             ].map(({ Icon, label }) => (
               <div key={label}>
@@ -256,181 +354,51 @@ export function Home() {
               </div>
             ))}
           </div>
-          <div className="rx-sourcing-grid">
-            <section id="industries" className="rx-industries">
-              <div className="rx-section-heading">
-                <div>
-                  <span className="rx-eyebrow">FIND YOUR NEXT OPPORTUNITY</span>
-                  <h2>Top industry categories</h2>
-                </div>
-                <Link href="/categories">
-                  View all <ArrowRight size={14} />
-                </Link>
-              </div>
-              <div className="rx-category-grid">
-                {industries.map(({ name, Icon, SubIcon, caption }) => (
-                  <Link
-                    className="rx-category-card"
-                    href={"/products?category=" + encodeURIComponent(name)}
-                    key={name}
-                  >
-                    <div className="rx-category-art">
-                      <span className="rx-art-circle" />
-                      <Icon size={48} strokeWidth={1.35} />
-                      <SubIcon size={28} strokeWidth={1.5} />
-                    </div>
-                    <h3>{name}</h3>
-                    <p>{caption}</p>
-                    <span className="rx-category-bottom">
-                      Explore category <ArrowRight size={13} />
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-            <QuickRfq />
-          </div>
-          <section className="rx-main-suppliers">
-            <div className="rx-section-heading">
-              <div>
-                <span className="rx-eyebrow">
-                  MEET YOUR NEXT BUSINESS PARTNER
-                </span>
-                <h2>Featured manufacturers & suppliers</h2>
-              </div>
-              <Link href="/suppliers">
-                See all <ArrowRight size={14} />
-              </Link>
-            </div>
-            <div className="rx-main-supplier-grid">
-              {suppliers.map((seller) => (
-                <SupplierCard seller={seller} key={seller.id} />
-              ))}
-            </div>
-          </section>
-          <section className="rx-buyer-banner">
-            <PackageCheck size={40} />
-            <div>
-              <span className="rx-eyebrow">LESS SEARCHING. MORE SOURCING.</span>
-              <h2>One requirement. The right connections.</h2>
-              <p>
-                Post a free buying requirement and connect with up to five
-                relevant suppliers.
-              </p>
-            </div>
-            <Link
-              href="/buyer/requirements/create"
-              className="rx-button rx-gold"
-            >
-              Post your requirement <ArrowRight size={16} />
-            </Link>
-          </section>
         </div>
         <aside
-          className="rx-market-sidebar"
-          aria-label="Marketplace highlights"
+          className="rx-market-sidebar rx-sourcing-sidebar"
+          aria-label="Sourcing tools"
         >
-          <section className="rx-sidebar-section">
-            <div className="rx-section-heading">
-              <h2>Featured suppliers</h2>
-              <Link href="/suppliers" aria-label="View all suppliers">
-                <ArrowRight size={17} />
-              </Link>
-            </div>
-            <div className="rx-sidebar-suppliers">
-              {suppliers.slice(0, 2).map((seller) => (
-                <SupplierCard seller={seller} key={seller.id} />
-              ))}
-            </div>
+          <section className="rx-sidebar-intro">
+            <span className="rx-eyebrow">DIRECT FROM THE SOURCE</span>
+            <h2>Your factory-to-buyer marketplace</h2>
+            <p>
+              Discover manufacturers and source wholesale products for your
+              business.
+            </p>
+            <Link
+              href={appHref("seller", "/seller/dashboard")}
+              className="rx-button rx-gold"
+            >
+              Join as a supplier <ArrowRight size={14} />
+            </Link>
           </section>
-          <section className="rx-sidebar-section rx-wholesale">
+          <section id="industries" className="rx-sidebar-section">
             <div className="rx-section-heading">
-              <div>
-                <span className="rx-eyebrow">STRAIGHT FROM MANUFACTURERS</span>
-                <h2>Trending wholesale products</h2>
-              </div>
+              <h2>Top industry categories</h2>
+              <Link href="/categories">View all</Link>
             </div>
-            <div className="rx-wholesale-grid">
-              {products.slice(0, 4).map((product) => (
+            <div className="rx-sidebar-categories">
+              {industries.map(({ name, Icon }) => (
                 <Link
-                  href={"/products/" + product.id}
-                  className="rx-wholesale-card"
-                  key={product.id}
+                  href={"/products?category=" + encodeURIComponent(name)}
+                  key={name}
                 >
-                  <div className="rx-wholesale-image">
-                    <LoadingImage src={product.image} alt={product.name} />
-                  </div>
-                  <h3>{product.name}</h3>
-                  <small>
-                    MOQ {product.moq.toLocaleString("en-IN")} {product.unit}s
-                  </small>
-                  <strong>
-                    {money(product.price)}
-                    <span> / {product.unit}</span>
-                  </strong>
-                  <span className="rx-price-button">
-                    View product <ArrowRight size={12} />
-                  </span>
+                  <Icon size={23} />
+                  <span>{name}</span>
+                  <ChevronRight size={14} />
                 </Link>
               ))}
             </div>
           </section>
+          <QuickRfq />
           <section className="rx-how">
             <span className="rx-eyebrow">FROM SEARCH TO SUPPLIER</span>
             <h2>How it works</h2>
-            <div>
-              {[
-                {
-                  Icon: Search,
-                  title: "Search & find",
-                  text: "Explore products and manufacturers.",
-                },
-                {
-                  Icon: MessageSquareText,
-                  title: "Connect & negotiate",
-                  text: "Discuss your requirements directly.",
-                },
-                {
-                  Icon: PackageCheck,
-                  title: "Agree & trade",
-                  text: "Arrange your terms and delivery.",
-                },
-              ].map(({ Icon, title, text }, index) => (
-                <div className="rx-step" key={title}>
-                  <span>
-                    <Icon size={23} />
-                    <b>{index + 1}</b>
-                  </span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{text}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="rx-testimonial">
-            <span className="rx-eyebrow">A BETTER WAY TO DO BUSINESS</span>
-            <h2>Built for real connections.</h2>
-            <div className="rx-stars">
-              {Array.from({ length: 5 }, (_, index) => (
-                <Star size={13} key={index} fill="currentColor" />
-              ))}
-            </div>
-            <blockquote>
-              “Finding the right supplier shouldn’t be the hardest part of
-              growing your business.”
-            </blockquote>
-            <div className="rx-testimonial-person">
-              <span>R</span>
-              <div>
-                <strong>The Roxodeal promise</strong>
-                <small>Our approach to better sourcing</small>
-              </div>
-            </div>
-            <Link href="/about">
-              Get to know Roxodeal <ArrowRight size={14} />
-            </Link>
+            <p>
+              Explore products, connect with suppliers, and agree your terms and
+              delivery directly.
+            </p>
           </section>
         </aside>
       </main>
@@ -438,12 +406,6 @@ export function Home() {
         <PlatformReviewHighlights />
       </div>
       <MarketplaceFooter />
-      <div className="rx-preview-note">
-        Roxodeal · Direct factory-to-buyer sourcing{" "}
-        <Link href="/buyer/dashboard">
-          Open buyer workspace <ArrowRight size={12} />
-        </Link>
-      </div>
     </div>
   );
 }

@@ -2549,3 +2549,29 @@
     left: 30%;
   }
 }
+
+/* Product-led marketplace landing page */
+.rx-product-first-home { grid-template-columns:minmax(0, 1fr) 300px; }
+.rx-featured-slider { min-width:0; margin-bottom:24px; }
+.rx-featured-slider h1 { font-size:24px; margin:6px 0 0; line-height:1.25; }
+.rx-featured-slider button,.rx-slider-actions button { background:#fff; border:1px solid #dce8ef; border-radius:6px; padding:7px 10px; color:#123e60; cursor:pointer; }
+.rx-supplier-slider { display:flex; gap:16px; overflow-x:auto; scroll-snap-type:x mandatory; padding:4px 2px 12px; scrollbar-width:thin; }
+.rx-supplier-slider > .rx-supplier-card { flex:0 0 220px; scroll-snap-align:start; }
+.rx-slider-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:6px; font-size:12px; }
+.rx-slider-actions a { display:flex; align-items:center; gap:8px; }
+.rx-home-products { margin:28px 0; }
+.rx-home-products .ms-product-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.rx-sourcing-sidebar { overflow:hidden; display:flex; flex-direction:column; }
+.rx-sidebar-intro { padding:22px; background:#edf5fa; }
+.rx-sidebar-intro h2 { font-size:22px; margin:10px 0; line-height:1.3; }
+.rx-sidebar-intro p { font-size:13px; margin-bottom:16px; }
+.rx-sourcing-sidebar .rx-rfq { border-radius:0; padding:24px 20px; }
+.rx-sidebar-categories { display:grid; gap:8px; }
+.rx-sidebar-categories a { display:flex; gap:12px; align-items:center; padding:12px 8px; background:#edf5fa; border-radius:6px; font-size:12px; }
+.rx-sidebar-categories a span { flex:1; }
+.rx-profile-photo { width:100%; height:100%; object-fit:cover; border-radius:inherit; }
+.rx-store-avatar:has(img),.ms-avatar:has(img) { overflow:hidden; }
+@media(min-width:1500px) { .rx-product-first-home { max-width:1760px; grid-template-columns:minmax(0,1fr) 330px; } .rx-home-products .ms-product-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media(max-width:1050px) { .rx-product-first-home { grid-template-columns:minmax(0,1fr) 270px; padding:20px; gap:18px; } .rx-home-products .ms-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:760px) { .rx-product-first-home { display:flex; flex-direction:column; padding:16px; } .rx-product-first-home > * { width:100%; } .rx-sourcing-sidebar { display:flex; } .rx-featured-slider h1 { font-size:20px; } .rx-supplier-slider > .rx-supplier-card { flex-basis:210px; } }
+@media(max-width:420px) { .rx-home-products .ms-product-grid { gap:10px; } .rx-featured-slider .rx-section-heading { align-items:flex-start; } }

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { AuthForm } from "./auth-form";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
@@ -45,19 +46,8 @@ export function PanelShell({
   if (!ready) return <RoxodealLoader label="Opening your buyer workspace..." />;
   if (authenticatedRole !== role)
     return (
-      <div className="ms-card">
-        <h1>Sign in required</h1>
-        <p>Use your {role} account to access this workspace.</p>
-        <Link
-          href={
-            "/login?next=" +
-            encodeURIComponent(
-              pathname + (params.toString() ? "?" + params.toString() : ""),
-            )
-          }
-        >
-          Sign in
-        </Link>
+      <div className="rx-workspace-signin">
+        <AuthForm role={role} />
       </div>
     );
   if (error)

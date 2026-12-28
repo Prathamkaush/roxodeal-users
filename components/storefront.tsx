@@ -31,7 +31,17 @@ export function SupplierStorefront({ seller }: { seller: Seller }) {
     <div className="rx-storefront">
       <section className="rx-supplier-hero">
         <div className="rx-store-identity">
-          <div className="rx-store-avatar">{initials}</div>
+          <div className="rx-store-avatar">
+            {seller.profileImage ? (
+              <img
+                className="rx-profile-photo"
+                src={seller.profileImage}
+                alt={seller.company}
+              />
+            ) : (
+              initials
+            )}
+          </div>
           <div>
             <span className="rx-section-label">SUPPLIER STOREFRONT</span>
             <h1>{seller.company}</h1>
