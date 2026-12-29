@@ -8,7 +8,6 @@ import { PlatformReviewHighlights } from "./platform-review-highlights";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  BadgeCheck,
   Boxes,
   Check,
   ChevronRight,
@@ -76,63 +75,72 @@ function SupplierCard({ seller }: { seller: Seller }) {
   const products = state.products.filter(
     (product) => product.sellerId === seller.id && product.status === "Active",
   );
+  const featuredProduct = products[0];
+  const cover = featuredProduct?.image || seller.profileImage;
   return (
     <Link
-      className="rx-supplier-card rx-supplier-split-card"
-      href={"/suppliers/" + seller.id}
+      className="rx-supplier-card rx-supplier-vertical-card"
+      href={"/suppliers/" + encodeURIComponent(seller.id)}
     >
-      <div className="rx-supplier-details">
-        <div className="rx-supplier-logo">
-          {seller.profileImage ? (
-            <img
-              className="rx-profile-photo"
-              src={seller.profileImage}
-              alt={seller.company}
-            />
-          ) : (
-            seller.company
-              .split(" ")
-              .map((word) => word[0])
-              .slice(0, 2)
-              .join("")
-          )}
-          {seller.kyc === "Approved" && <BadgeCheck size={17} />}
-        </div>
-        <h3>{seller.company}</h3>
-        {seller.kyc === "Approved" && (
-          <span className="rx-verified">
-            <ShieldCheck size={13} /> Verified supplier
+      <div className="rx-supplier-cover">
+        {cover ? (
+          <LoadingImage
+            src={cover}
+            alt={featuredProduct?.name || seller.company}
+          />
+        ) : (
+          <span className="rx-supplier-cover-empty">
+            <Factory size={34} />
+            <span>{seller.category || "Supplier catalogue"}</span>
           </span>
         )}
+        {products.length > 0 && (
+          <span className="rx-supplier-product-count">
+            {products.length} {products.length === 1 ? "product" : "products"}
+          </span>
+        )}
+      </div>
+      <div className="rx-supplier-details">
+        <div className="rx-supplier-identity">
+          <div className="rx-supplier-logo">
+            {seller.profileImage ? (
+              <img
+                className="rx-profile-photo"
+                src={seller.profileImage}
+                alt={seller.company}
+              />
+            ) : (
+              seller.company
+                .split(" ")
+                .filter(Boolean)
+                .map((word) => word[0])
+                .slice(0, 2)
+                .join("")
+            )}
+          </div>
+          <h3 title={seller.company}>{seller.company}</h3>
+        </div>
+        <span
+          className={
+            "rx-supplier-verification " +
+            (seller.kyc === "Approved" ? "rx-verified" : "")
+          }
+        >
+          {seller.kyc === "Approved" ? (
+            <>
+              <ShieldCheck size={13} /> Verified supplier
+            </>
+          ) : (
+            "Business supplier"
+          )}
+        </span>
         <p>
-          <MapPin size={13} /> {seller.city}, India
+          <MapPin size={12} /> {seller.city}, India
         </p>
         <small>{businessExperience(seller.years)}</small>
         <span className="rx-card-action">
-          View supplier <ArrowRight size={14} />
+          View supplier <ArrowRight size={13} />
         </span>
-      </div>
-      <div className="rx-supplier-catalogue">
-        <span className="rx-supplier-catalogue-label">
-          From their catalogue
-        </span>
-        <div className="rx-supplier-product-tiles">
-          {products.slice(0, 4).map((product) => (
-            <span className="rx-supplier-product-tile" key={product.id}>
-              <span className="rx-supplier-tile-image">
-                <LoadingImage src={product.image} alt={product.name} />
-              </span>
-              <span className="rx-supplier-tile-name">{product.name}</span>
-            </span>
-          ))}
-          {!products.length && (
-            <span className="rx-supplier-no-products">
-              <Factory size={32} />
-              <span>{seller.category || "Business supplier"}</span>
-              <small>Explore supplier profile</small>
-            </span>
-          )}
-        </div>
       </div>
     </Link>
   );

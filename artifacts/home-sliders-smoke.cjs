@@ -118,7 +118,7 @@ function fixture() {
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto("http://localhost:3000");
+    await page.goto(process.env.PREVIEW_URL || "http://127.0.0.1:3014");
     const sellerTrack = page.locator(".rx-supplier-slider");
     const dealsTrack = page.locator(".rx-deals-slider");
     await sellerTrack.locator(".rx-supplier-card").first().waitFor();
@@ -164,31 +164,33 @@ function fixture() {
         .count(),
       0,
     );
-    const split = await sellerTrack
-      .locator(".rx-supplier-card")
-      .first()
-      .evaluate((element) => {
-        const details = element
-          .querySelector(".rx-supplier-details")
-          .getBoundingClientRect();
-        const products = element
-          .querySelector(".rx-supplier-catalogue")
-          .getBoundingClientRect();
-        return {
-          a: details.width,
-          b: products.width,
-          x1: details.x,
-          x2: products.x,
-          y1: details.y,
-          y2: products.y,
-        };
-      });
+    const sellerLayout = await sellerTrack.evaluate((element) => {
+      const card = element.querySelector(".rx-supplier-card");
+      const cover = card
+        .querySelector(".rx-supplier-cover")
+        .getBoundingClientRect();
+      const details = card
+        .querySelector(".rx-supplier-details")
+        .getBoundingClientRect();
+      return {
+        imageBottom: cover.bottom,
+        detailsTop: details.top,
+        width: card.getBoundingClientRect().width,
+        scrollbar: getComputedStyle(element).scrollbarWidth,
+        webkitScrollbar: getComputedStyle(element, "::-webkit-scrollbar")
+          .display,
+      };
+    });
     assert.ok(
-      Math.abs(split.a - split.b) <= 1 &&
-        split.x2 > split.x1 &&
-        split.y1 === split.y2,
-      "Seller card has equal horizontal halves",
+      sellerLayout.imageBottom <= sellerLayout.detailsTop + 1,
+      "Catalogue image is above seller details",
     );
+    assert.equal(
+      sellerLayout.scrollbar,
+      "none",
+      "Native seller scrollbar is hidden",
+    );
+    assert.equal(sellerLayout.webkitScrollbar, "none");
     const boxes = await page
       .locator(".rx-home-products .ms-product-card")
       .evaluateAll((cards) =>
@@ -202,6 +204,10 @@ function fixture() {
       "Five product cards fit in the first row",
     );
     assert.ok(boxes[5].y > boxes[0].y, "Sixth product starts the next row");
+    assert.ok(
+      Math.abs(sellerLayout.width - boxes[0].width) < 2,
+      "Seller cards match the product card width",
+    );
     await page.waitForTimeout(2600);
     assert.ok(
       (await sellerTrack.evaluate((element) => element.scrollLeft)) > 0,
@@ -239,6 +245,13 @@ function fixture() {
       path: path.join(output, "desktop.png"),
       fullPage: true,
     });
+    await sellerTrack.hover();
+    await sellerTrack.evaluate((element) =>
+      element.scrollTo({ left: 0, behavior: "instant" }),
+    );
+    await page
+      .locator(".rx-featured-slider")
+      .screenshot({ path: path.join(output, "seller-vertical-desktop.png") });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);
     assert.ok(
@@ -247,14 +260,32 @@ function fixture() {
       ),
       "Mobile has no horizontal page overflow",
     );
-    const mobileSplit = await sellerTrack
-      .locator(".rx-supplier-card")
-      .first()
-      .evaluate(
-        (element) =>
-          getComputedStyle(element).gridTemplateColumns.split(" ").length,
-      );
-    assert.equal(mobileSplit, 2);
+    const mobileLayout = await sellerTrack.evaluate((element) => {
+      const card = element.querySelector(".rx-supplier-card");
+      const cover = card
+        .querySelector(".rx-supplier-cover")
+        .getBoundingClientRect();
+      const details = card
+        .querySelector(".rx-supplier-details")
+        .getBoundingClientRect();
+      return {
+        width: card.getBoundingClientRect().width,
+        trackWidth: element.clientWidth,
+        imageBottom: cover.bottom,
+        detailsTop: details.top,
+      };
+    });
+    assert.ok(
+      Math.abs(mobileLayout.width * 2 + 12 - mobileLayout.trackWidth) < 3,
+      "Two vertical seller cards fit on mobile",
+    );
+    assert.ok(mobileLayout.imageBottom <= mobileLayout.detailsTop + 1);
+    await sellerTrack.evaluate((element) =>
+      element.scrollTo({ left: 0, behavior: "instant" }),
+    );
+    await page
+      .locator(".rx-featured-slider")
+      .screenshot({ path: path.join(output, "seller-vertical-mobile.png") });
     await page.screenshot({
       path: path.join(output, "mobile.png"),
       fullPage: true,
@@ -285,7 +316,7 @@ function fixture() {
       });
     });
     const quiet = await reduced.newPage();
-    await quiet.goto("http://localhost:3000");
+    await quiet.goto(process.env.PREVIEW_URL || "http://127.0.0.1:3014");
     await quiet
       .locator(".rx-supplier-slider .rx-supplier-card")
       .first()
@@ -308,7 +339,7 @@ function fixture() {
     assert.equal(await page.locator(".rx-deals-slider").count(), 0);
     assert.equal(errors.length, 0, errors.join("\n"));
     console.log(
-      "Passed: horizontal equal-half supplier cards, five desktop product columns, strict under-1500 active deals, 2-second autoplay for both sliders, hover pause, arrow controls, mobile overflow, reduced motion, and empty deals.",
+      "Passed: vertical supplier cards matching product widths, hidden seller scrollbar, five desktop product columns, strict under-1500 active deals, 2-second autoplay for both sliders, hover pause, arrow controls, mobile overflow, reduced motion, and empty deals.",
     );
   } finally {
     await browser.close();
