@@ -156,9 +156,7 @@ function fixture() {
         .evaluate((e) => e.scrollLeft)) > 0,
       "Slider should advance automatically",
     );
-    await page
-      .getByRole("button", { name: "Pause slider", exact: true })
-      .click();
+    await page.locator(".rx-supplier-slider").hover();
     await page.waitForTimeout(600);
     const position = await page
       .locator(".rx-supplier-slider")

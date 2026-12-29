@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { ProductGrid } from "./marketplace";
 import { LoadingImage } from "./loading-image";
 import { RoxodealLoader } from "./roxodeal-loader";
 import { PlatformReviewHighlights } from "./platform-review-highlights";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   ArrowRight,
   BadgeCheck,
   Boxes,
@@ -29,8 +30,8 @@ import {
 import { MarketplaceHeader, MarketplaceFooter } from "./roxodeal-shell";
 import { appHref } from "@/lib/app-links";
 import { useMarketplace } from "@/lib/store";
-import { categories, type Seller } from "@/lib/data";
-import { businessExperience } from "@/lib/utils";
+import { categories, type Product, type Seller } from "@/lib/data";
+import { money, businessExperience } from "@/lib/utils";
 
 const industries = [
   {
@@ -77,49 +78,63 @@ function SupplierCard({ seller }: { seller: Seller }) {
     (product) => product.sellerId === seller.id && product.status === "Active",
   );
   return (
-    <Link className="rx-supplier-card" href={"/suppliers/" + seller.id}>
-      <div className="rx-supplier-logo">
-        {seller.profileImage ? (
-          <img
-            className="rx-profile-photo"
-            src={seller.profileImage}
-            alt={seller.company}
-          />
-        ) : (
-          seller.company
-            .split(" ")
-            .map((word) => word[0])
-            .slice(0, 2)
-            .join("")
-        )}
-        {seller.kyc === "Approved" && <BadgeCheck size={15} />}
-      </div>
-      <h3>{seller.company}</h3>
-      {seller.kyc === "Approved" && (
-        <span className="rx-verified">
-          <ShieldCheck size={12} /> Verified supplier
-        </span>
-      )}
-      <p>
-        <MapPin size={11} /> {seller.city}, India
-      </p>
-      <small>{businessExperience(seller.years)}</small>
-      <div className="rx-supplier-products">
-        {products.slice(0, 3).map((product) => (
-          <span className="rx-supplier-preview-image" key={product.id}>
-            <LoadingImage src={product.image} alt={product.name} />
+    <Link
+      className="rx-supplier-card rx-supplier-split-card"
+      href={"/suppliers/" + seller.id}
+    >
+      <div className="rx-supplier-details">
+        <div className="rx-supplier-logo">
+          {seller.profileImage ? (
+            <img
+              className="rx-profile-photo"
+              src={seller.profileImage}
+              alt={seller.company}
+            />
+          ) : (
+            seller.company
+              .split(" ")
+              .map((word) => word[0])
+              .slice(0, 2)
+              .join("")
+          )}
+          {seller.kyc === "Approved" && <BadgeCheck size={17} />}
+        </div>
+        <h3>{seller.company}</h3>
+        {seller.kyc === "Approved" && (
+          <span className="rx-verified">
+            <ShieldCheck size={13} /> Verified supplier
           </span>
-        ))}
-        {!products.length && (
-          <div>
-            <Factory size={25} />
-            <span>{seller.category}</span>
-          </div>
         )}
+        <p>
+          <MapPin size={13} /> {seller.city}, India
+        </p>
+        <small>{businessExperience(seller.years)}</small>
+        <span className="rx-card-action">
+          View supplier <ArrowRight size={14} />
+        </span>
       </div>
-      <span className="rx-card-action">
-        View supplier <ChevronRight size={12} />
-      </span>
+      <div className="rx-supplier-catalogue">
+        <span className="rx-supplier-catalogue-label">
+          From their catalogue
+        </span>
+        <div className="rx-supplier-product-tiles">
+          {products.slice(0, 4).map((product) => (
+            <span className="rx-supplier-product-tile" key={product.id}>
+              <span className="rx-supplier-tile-image">
+                <LoadingImage src={product.image} alt={product.name} />
+              </span>
+              <span className="rx-supplier-tile-name">{product.name}</span>
+            </span>
+          ))}
+          {!products.length && (
+            <span className="rx-supplier-no-products">
+              <Factory size={32} />
+              <span>{seller.category || "Business supplier"}</span>
+              <small>Explore supplier profile</small>
+            </span>
+          )}
+        </div>
+      </div>
     </Link>
   );
 }
@@ -198,36 +213,89 @@ function QuickRfq() {
   );
 }
 
-function SupplierSlider({ suppliers }: { suppliers: Seller[] }) {
+function moveSlider(element: HTMLDivElement | null, direction: number) {
+  if (!element) return;
+  const card = element.querySelector<HTMLElement>(
+    ".rx-supplier-card, .ms-product-card",
+  );
+  const row = element.querySelector(".ms-product-grid") || element;
+  const gap = parseFloat(window.getComputedStyle(row).columnGap) || 16;
+  const step = (card?.getBoundingClientRect().width || 240) + gap;
+  const end = Math.max(0, element.scrollWidth - element.clientWidth);
+  const left =
+    direction > 0 && element.scrollLeft >= end - 4
+      ? 0
+      : direction < 0 && element.scrollLeft <= 4
+        ? end
+        : Math.max(0, Math.min(element.scrollLeft + direction * step, end));
+  element.scrollTo({ left, behavior: "smooth" });
+}
+
+function useAutoSlider(count: number) {
   const track = useRef<HTMLDivElement>(null);
-  const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   useEffect(() => {
     if (
-      paused ||
       hovered ||
       focused ||
-      suppliers.length < 2 ||
+      count < 2 ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
     const timer = window.setInterval(() => {
-      const element = track.current;
-      if (!element) return;
-      const step =
-        (element.firstElementChild?.getBoundingClientRect().width || 240) + 16;
-      const end = element.scrollWidth - element.clientWidth;
-      element.scrollTo({
-        left:
-          element.scrollLeft >= end - 4
-            ? 0
-            : Math.min(element.scrollLeft + step, end),
-        behavior: "smooth",
-      });
-    }, 4500);
+      if (!document.hidden) moveSlider(track.current, 1);
+    }, 2000);
     return () => window.clearInterval(timer);
-  }, [paused, hovered, focused, suppliers.length]);
+  }, [hovered, focused, count]);
+  return {
+    track,
+    move: (direction: number) => moveSlider(track.current, direction),
+    interactions: {
+      onMouseEnter: () => setHovered(true),
+      onMouseLeave: () => setHovered(false),
+      onFocusCapture: () => setFocused(true),
+      onBlurCapture: (event: FocusEvent<HTMLDivElement>) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node))
+          setFocused(false);
+      },
+    },
+  };
+}
+
+function SliderArrows({
+  label,
+  onMove,
+  disabled = false,
+}: {
+  label: string;
+  onMove: (direction: number) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="rx-slider-actions">
+      <button
+        type="button"
+        onClick={() => onMove(-1)}
+        disabled={disabled}
+        aria-label={"Previous " + label}
+      >
+        <ArrowLeft size={19} />
+      </button>
+      <button
+        type="button"
+        onClick={() => onMove(1)}
+        disabled={disabled}
+        aria-label={"Next " + label}
+      >
+        <ArrowRight size={19} />
+      </button>
+    </div>
+  );
+}
+
+function SupplierSlider({ suppliers }: { suppliers: Seller[] }) {
+  const { track, move, interactions } = useAutoSlider(suppliers.length);
   return (
     <section className="rx-featured-slider" aria-label="Featured suppliers">
       <div className="rx-section-heading">
@@ -235,24 +303,15 @@ function SupplierSlider({ suppliers }: { suppliers: Seller[] }) {
           <span className="rx-eyebrow">MEET YOUR NEXT BUSINESS PARTNER</span>
           <h1>Source directly from suppliers</h1>
         </div>
-        <button
-          type="button"
-          onClick={() => setPaused(!paused)}
-          aria-pressed={paused}
-        >
-          {paused ? "Play slider" : "Pause slider"}
-        </button>
+        <Link className="rx-view-all-sellers" href="/suppliers">
+          View all sellers <ArrowRight size={15} />
+        </Link>
       </div>
       <div
         className="rx-supplier-slider"
+        id="home-suppliers-slider"
         ref={track}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocusCapture={() => setFocused(true)}
-        onBlurCapture={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node))
-            setFocused(false);
-        }}
+        {...interactions}
         tabIndex={0}
         aria-label="Supplier cards. Scroll to explore."
       >
@@ -265,29 +324,61 @@ function SupplierSlider({ suppliers }: { suppliers: Seller[] }) {
           </p>
         )}
       </div>
-      <div className="rx-slider-actions">
-        <button
-          type="button"
-          onClick={() =>
-            track.current?.scrollBy({ left: -280, behavior: "smooth" })
-          }
-          aria-label="Previous suppliers"
-        >
-          Previous
-        </button>
-        <Link href="/suppliers">
-          View all suppliers <ArrowRight size={14} />
+      <SliderArrows
+        label="suppliers"
+        onMove={move}
+        disabled={suppliers.length < 2}
+      />
+    </section>
+  );
+}
+
+function BestDeals({ products }: { products: Product[] }) {
+  const deals = products.filter(
+    (product) => Number.isFinite(product.price) && product.price < 1500,
+  );
+  const { track, move, interactions } = useAutoSlider(deals.length);
+  return (
+    <section
+      className="rx-best-deals rx-compact-products"
+      aria-labelledby="best-deals-heading"
+    >
+      <div className="rx-section-heading">
+        <div>
+          <span className="rx-eyebrow">GREAT FINDS. SMALLER PRICES.</span>
+          <h2 id="best-deals-heading">Best deals</h2>
+          <p>Products below {money(1500)} per unit</p>
+        </div>
+        <Link href="/products">
+          View all products <ArrowRight size={14} />
         </Link>
-        <button
-          type="button"
-          onClick={() =>
-            track.current?.scrollBy({ left: 280, behavior: "smooth" })
-          }
-          aria-label="Next suppliers"
-        >
-          Next
-        </button>
       </div>
+      {deals.length ? (
+        <>
+          <div
+            className="rx-deals-slider"
+            id="home-deals-slider"
+            ref={track}
+            {...interactions}
+            tabIndex={0}
+            aria-label="Best deals. Products priced below 1500 rupees."
+          >
+            <ProductGrid products={deals} />
+          </div>
+          <SliderArrows
+            label="deals"
+            onMove={move}
+            disabled={deals.length < 2}
+          />
+        </>
+      ) : (
+        <div className="rx-deals-empty">
+          New deals below {money(1500)} will appear here as suppliers list them.{" "}
+          <Link href="/products">
+            Browse all products <ArrowRight size={14} />
+          </Link>
+        </div>
+      )}
     </section>
   );
 }
@@ -310,8 +401,9 @@ export function Home() {
       <main className="rx-home rx-product-first-home">
         <div className="rx-primary-column">
           <SupplierSlider suppliers={suppliers} />
+          <BestDeals products={products} />
           <section
-            className="rx-home-products"
+            className="rx-home-products rx-compact-products"
             aria-labelledby="home-products-heading"
           >
             <div className="rx-section-heading">
@@ -323,7 +415,7 @@ export function Home() {
                 View all <ArrowRight size={14} />
               </Link>
             </div>
-            <ProductGrid products={products.slice(0, 16)} />
+            <ProductGrid products={products.slice(0, 20)} />
           </section>
           <section className="rx-buyer-banner">
             <PackageCheck size={36} />
