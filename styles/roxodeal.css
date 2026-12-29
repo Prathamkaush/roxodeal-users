@@ -2653,3 +2653,23 @@
   .rx-supplier-split-card .rx-verified, .rx-supplier-split-card p { font-size: 10px; }
   .rx-compact-products .ms-product-image { height: 115px; }
 }
+
+/* Feedback spans the page content width and uses the shared carousel controls. */
+.rx-site .rx-home-review-container { width: 100%; max-width: none; min-height: 0; padding: 32px 40px 40px; }
+.rx-platform-reviews .rx-catalogue-heading { gap: 20px; }
+.rx-platform-reviews .rx-catalogue-heading > a { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.rx-platform-review-slider { --rx-review-columns: 4; display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; padding: 4px 0 12px; }
+.rx-platform-review-slider .rx-review-card { flex: 0 0 calc((100% - (var(--rx-review-columns) - 1) * 20px) / var(--rx-review-columns)); display: flex; flex-direction: column; min-width: 0; min-height: 230px; padding: 24px; margin: 0; scroll-snap-align: start; }
+.rx-review-card .rx-review-stars { display: block; font-size: 18px; margin-bottom: 12px; }
+.rx-review-card p { flex: 1; color: #63788b; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; margin: 0 0 20px; }
+.rx-review-card strong { display: block; font-size: 13px; color: #123e60; }
+.rx-platform-review-slider:focus-visible { outline: 2px solid #123e60; outline-offset: 3px; border-radius: 8px; }
+@media (max-width: 1199px) { .rx-platform-review-slider { --rx-review-columns: 3; } }
+@media (max-width: 900px) { .rx-site .rx-home-review-container { padding-right: 20px; padding-left: 20px; } .rx-platform-review-slider { --rx-review-columns: 2; } }
+@media (max-width: 600px) {
+  .rx-site .rx-home-review-container { padding: 24px 16px 32px; }
+  .rx-platform-review-slider { gap: 14px; }
+  .rx-platform-review-slider .rx-review-card { flex-basis: 88%; padding: 20px; }
+  .rx-platform-reviews .rx-catalogue-heading { align-items: flex-start; }
+  .rx-platform-reviews .rx-catalogue-heading > a { font-size: 11px; }
+}
